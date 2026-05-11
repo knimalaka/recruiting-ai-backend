@@ -41,6 +41,17 @@ app.use('/shortlist', shortlistRouter);
 app.use('/interviews', interviewsRouter);
 app.use('/gmail', gmailRouter);
 
+// Global error handler — catches unhandled errors in async route handlers
+app.use((err, req, res, _next) => {
+  console.error('[unhandled]', err);
+  res.status(500).json({ error: err.message || 'Internal server error' });
+});
+
+// Keep the process alive on unhandled rejections instead of crashing
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
+
 app.listen(config.port, () =>
   console.log(`hr-backend on http://localhost:${config.port}`)
 );
