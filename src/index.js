@@ -1,0 +1,46 @@
+import express from 'express';
+import cors from 'cors';
+import session from 'express-session';
+import connectPg from 'connect-pg-simple';
+import pg from 'pg';
+import { config } from './config.js';
+import { jobsRouter } from './routes/jobs.js';
+import { candidatesRouter } from './routes/candidates.js';
+import { shortlistRouter } from './routes/shortlist.js';
+import { authRouter } from './routes/auth.js';
+import { interviewsRouter } from './routes/interviews.js';
+import { gmailRouter } from './routes/gmail.js';
+
+const app = express();
+
+const PgSession = connectPg(session);
+const pgPool = new pg.Pool({ connectionString: config.databaseUrl });
+
+app.use(cors({ origin: config.frontendUrl, credentials: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(session({
+  store: new PgSession({
+    pool: pgPool,
+    tableName: 'session',
+    pruneSessionInterval: 60 * 60,
+  }),
+  secret: config.sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: false,
+    maxAge: 7 * 86_400_000,
+  },
+}));
+
+app.get('/health', (_, res) => res.json({ ok: true, service: 'hr-backend' }));
+app.use('/auth', authRouter);
+app.use('/jobs', jobsRouter);
+app.use('/candidates', candidatesRouter);
+app.use('/shortlist', shortlistRouter);
+app.use('/interviews', interviewsRouter);
+app.use('/gmail', gmailRouter);
+
+app.listen(config.port, () =>
+  console.log(`hr-backend on http://localhost:${config.port}`)
+);

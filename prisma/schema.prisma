@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Job {
+  id              String      @id @default(cuid())
+  title           String
+  description     String      @db.Text
+  intake          Json
+  linkedinJobId   String?
+  linkedinPostUrl String?
+  status          JobStatus   @default(DRAFT)
+  createdAt       DateTime    @default(now())
+  candidates      Candidate[]
+}
+
+model Candidate {
+  id              String      @id @default(cuid())
+  jobId           String
+  job             Job         @relation(fields: [jobId], references: [id])
+  fullName        String
+  linkedinProfile String?
+  cvFileName      String
+  cvText          String      @db.Text
+  overallScore    Int?
+  verdict         String?
+  criteriaScores  Json?
+  strengths       Json?
+  gaps            Json?
+  rationale       String?     @db.Text
+  suggestedQs     Json?
+  interviewMark   Int?
+  interviewRemark String?     @db.Text
+  interviews      Interview[]
+  createdAt       DateTime    @default(now())
+}
+
+model Interview {
+  id               String          @id @default(cuid())
+  candidateId      String
+  candidate        Candidate       @relation(fields: [candidateId], references: [id])
+  scheduledAt      DateTime
+  durationMinutes  Int             @default(45)
+  teamsMeetingUrl  String?
+  teamsEventId     String?
+  interviewerEmail String
+  status           InterviewStatus @default(SCHEDULED)
+  createdAt        DateTime        @default(now())
+}
+
+enum JobStatus {
+  DRAFT
+  POSTED
+  CLOSED
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
