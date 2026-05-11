@@ -49,6 +49,7 @@ model Interview {
   teamsMeetingUrl  String?
   teamsEventId     String?
   interviewerEmail String
+  candidateEmail   String?
   status           InterviewStatus @default(SCHEDULED)
   createdAt        DateTime        @default(now())
 }
