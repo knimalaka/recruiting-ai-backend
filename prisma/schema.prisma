@@ -57,6 +57,7 @@ enum JobStatus {
   DRAFT
   POSTED
   CLOSED
+  DELETED
 }
 
 enum InterviewStatus {

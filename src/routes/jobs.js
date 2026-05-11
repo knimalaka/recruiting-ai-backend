@@ -33,8 +33,19 @@ jobsRouter.post('/', async (req, res) => {
 });
 
 jobsRouter.get('/', async (_, res) => {
-  const jobs = await db.job.findMany({ orderBy: { createdAt: 'desc' } });
+  const jobs = await db.job.findMany({
+    where: { status: { not: 'DELETED' } },
+    orderBy: { createdAt: 'desc' },
+  });
   res.json(jobs);
+});
+
+jobsRouter.patch('/:id/status', async (req, res) => {
+  const { status } = req.body;
+  const allowed = ['DRAFT', 'POSTED', 'CLOSED', 'DELETED'];
+  if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid status' });
+  const job = await db.job.update({ where: { id: req.params.id }, data: { status } });
+  res.json(job);
 });
 
 jobsRouter.get('/:id', async (req, res) => {
