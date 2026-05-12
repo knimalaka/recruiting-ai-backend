@@ -15,16 +15,21 @@ interviewsRouter.post('/', (req, res, next) => {
     if (!candidateId || !scheduledAt || !interviewerEmail)
       return res.status(400).json({ error: 'candidateId, scheduledAt, interviewerEmail required' });
 
-    const candidate = await db.candidate.findUnique({ where: { id: candidateId } });
+    const candidate = await db.candidate.findUnique({
+      where: { id: candidateId },
+      include: { job: { select: { title: true } } },
+    });
     if (!candidate) return res.status(404).json({ error: 'Candidate not found' });
 
+    const jobTitle = candidate.job?.title ?? 'Unknown Role';
     const useMock = !config.microsoft.clientId || req.query.mock === 'true';
     let meeting;
     try {
       meeting = useMock
-        ? mockScheduleMeeting(candidate.fullName)
+        ? mockScheduleMeeting(candidate.fullName, jobTitle)
         : await scheduleTeamsMeeting(req.session.msAccessToken, {
-            candidateName: candidate.fullName, interviewerEmail, scheduledAt, durationMinutes,
+            candidateName: candidate.fullName, candidateEmail: candidateEmail || null,
+            jobTitle, interviewerEmail, scheduledAt, durationMinutes,
           });
     } catch (e) {
       return res.status(502).json({ error: e.message });
