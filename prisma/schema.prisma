@@ -27,6 +27,7 @@ model Candidate {
   linkedinProfile String?
   cvFileName      String
   cvText          String      @db.Text
+  cvHash          String?
   overallScore    Int?
   verdict         String?
   criteriaScores  Json?
@@ -38,6 +39,8 @@ model Candidate {
   interviewRemark String?     @db.Text
   interviews      Interview[]
   createdAt       DateTime    @default(now())
+
+  @@unique([jobId, cvHash])
 }
 
 model Interview {
