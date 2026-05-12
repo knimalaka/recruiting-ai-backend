@@ -1,31 +1,47 @@
 import fetch from 'node-fetch';
 import { config } from '../config.js';
 
-export async function runShortlist({ intakeText, jd, candidates }) {
+export async function runShortlist({ intakeText, jd, candidates, anchorCandidates = [] }) {
   // Mock mode: return plausible data without hitting Claude API
   if (!config.anthropicApiKey) {
     return {
-      results: candidates.map((c, i) => ({
-        id: c.id,
-        name: c.fullName,
-        overall_score: Math.max(40, 90 - i * 12),
-        must_haves_passed: i < 2,
-        verdict: i === 0 ? 'Strong fit' : i === 1 ? 'Possible fit' : 'Reject',
-        criteria: [
-          { name: 'Technical Skills', score: Math.max(3, 9 - i * 2), evidence: 'Based on CV content' },
-          { name: 'Experience',       score: Math.max(3, 8 - i * 2), evidence: 'Based on CV content' },
-        ],
-        strengths: ['Good technical background'],
-        gaps: i > 0 ? ['Limited relevant experience'] : [],
-        rationale: `Candidate ${c.fullName} was evaluated against the job requirements.`,
-        suggested_questions: [
-          'Walk me through your most impactful project.',
-          'How do you handle on-call incidents?',
-          'Describe a time you improved system reliability.',
-        ],
-      })),
+      results: candidates.map((c, i) => {
+        // If anchors exist, pick a score that slots between them without contradiction
+        const anchorScores = anchorCandidates.map(a => a.overallScore).filter(Boolean).sort((a, b) => b - a);
+        const baseScore = anchorScores.length
+          ? Math.max(30, anchorScores[anchorScores.length - 1] - 5 - i * 8)
+          : Math.max(40, 90 - i * 12);
+        return {
+          id: c.id,
+          name: c.fullName,
+          overall_score: baseScore,
+          must_haves_passed: i < 2,
+          verdict: baseScore >= 75 ? 'Strong fit' : baseScore >= 55 ? 'Possible fit' : 'Reject',
+          criteria: [
+            { name: 'Technical Skills', score: Math.max(3, 9 - i * 2), evidence: 'Based on CV content' },
+            { name: 'Experience',       score: Math.max(3, 8 - i * 2), evidence: 'Based on CV content' },
+          ],
+          strengths: ['Good technical background'],
+          gaps: i > 0 ? ['Limited relevant experience'] : [],
+          rationale: `Candidate ${c.fullName} was evaluated against the job requirements.`,
+          suggested_questions: [
+            'Walk me through your most impactful project.',
+            'How do you handle on-call incidents?',
+            'Describe a time you improved system reliability.',
+          ],
+        };
+      }),
     };
   }
+
+  const anchorsSection = anchorCandidates.length
+    ? `REFERENCE CANDIDATES (already scored — use these as your calibration scale, do not re-score them):
+${anchorCandidates.map(a => `- ${a.fullName}: ${a.overallScore}/100 (${a.verdict}) — ${a.rationale ?? ''}`).join('\n')}
+
+Your scores for the new candidates below MUST be consistent with this scale. A new candidate scoring higher than ${Math.max(...anchorCandidates.map(a => a.overallScore))} must be demonstrably stronger than the top reference candidate.
+
+`
+    : '';
 
   const cvsText = candidates
     .map((c, i) => `--- CANDIDATE ${i + 1} id:${c.id} name:${c.fullName} ---\n${c.cvText}`)
@@ -39,7 +55,7 @@ ${intakeText}
 JOB DESCRIPTION:
 ${jd}
 
-CANDIDATES (CV text extracted from PDFs — formatting may be imperfect, focus on content):
+${anchorsSection}NEW CANDIDATES TO SCORE:
 ${cvsText}
 
 Return this exact JSON:

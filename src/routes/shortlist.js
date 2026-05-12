@@ -13,9 +13,25 @@ shortlistRouter.post('/', async (req, res, next) => {
     if (!job) return res.status(404).json({ error: 'Job not found' });
     if (!job.candidates.length) return res.status(400).json({ error: 'No candidates for this job' });
 
-    const intakeText = Object.entries(job.intake).map(([k, v]) => `${k}: ${v}`).join('\n');
-    const { results } = await runShortlist({ intakeText, jd: job.description, candidates: job.candidates });
+    // Split into already-scored anchors and new candidates needing scoring
+    const anchorCandidates = job.candidates.filter(c => c.overallScore !== null);
+    const newCandidates    = job.candidates.filter(c => c.overallScore === null);
 
+    if (!newCandidates.length) {
+      // Nothing new to score — return existing ranked list
+      const existing = await db.candidate.findMany({ where: { jobId }, orderBy: { overallScore: 'desc' } });
+      return res.json(existing);
+    }
+
+    const intakeText = Object.entries(job.intake).map(([k, v]) => `${k}: ${v}`).join('\n');
+    const { results } = await runShortlist({
+      intakeText,
+      jd: job.description,
+      candidates: newCandidates,
+      anchorCandidates,
+    });
+
+    // Only update the newly scored candidates — leave anchors untouched
     await Promise.all(results.map(r =>
       db.candidate.update({
         where: { id: r.id },
