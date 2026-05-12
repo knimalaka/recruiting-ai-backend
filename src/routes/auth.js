@@ -30,6 +30,12 @@ authRouter.get('/linkedin/callback', async (req, res) => {
   res.redirect(`${config.frontendUrl}/post-job?connected=linkedin`);
 });
 
+// Microsoft auth status
+authRouter.get('/microsoft/status', (req, res) => {
+  const connected = !!req.session.msAccessToken;
+  res.json({ connected });
+});
+
 // Microsoft OAuth
 authRouter.get('/microsoft', (req, res) => {
   const p = new URLSearchParams({
