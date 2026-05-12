@@ -11,14 +11,12 @@ candidatesRouter.post('/', async (req, res, next) => {
     const sanitizedCvText = cvText.replace(/\x00/g, '');
     const cvHash = createHash('sha256').update(sanitizedCvText).digest('hex');
 
-    // If this exact CV was already uploaded for this job, return the existing record
-    const existing = await db.candidate.findUnique({ where: { jobId_cvHash: { jobId, cvHash } } });
-    if (existing) return res.status(200).json(existing);
-
-    const c = await db.candidate.create({
-      data: { jobId, fullName, cvFileName: cvFileName || 'cv.pdf', cvText: sanitizedCvText, cvHash, linkedinProfile },
+    const c = await db.candidate.upsert({
+      where: { jobId_cvHash: { jobId, cvHash } },
+      update: {},
+      create: { jobId, fullName, cvFileName: cvFileName || 'cv.pdf', cvText: sanitizedCvText, cvHash, linkedinProfile },
     });
-    res.status(201).json(c);
+    res.status(200).json(c);
   } catch (e) { next(e); }
 });
 
