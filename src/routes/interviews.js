@@ -6,48 +6,75 @@ import { msAuth } from '../middleware/msAuth.js';
 
 export const interviewsRouter = Router();
 
-interviewsRouter.use((req, res, next) => {
-  if (req.query.mock === 'true') return next();
+interviewsRouter.post('/', (req, res, next) => {
+  if (req.query.mock === 'true' || !config.microsoft.clientId) return next();
   return msAuth(req, res, next);
-});
-
-interviewsRouter.post('/', async (req, res) => {
-  const { candidateId, scheduledAt, durationMinutes = 45, interviewerEmail } = req.body;
-  if (!candidateId || !scheduledAt || !interviewerEmail)
-    return res.status(400).json({ error: 'candidateId, scheduledAt, interviewerEmail required' });
-
-  const candidate = await db.candidate.findUnique({ where: { id: candidateId } });
-  if (!candidate) return res.status(404).json({ error: 'Candidate not found' });
-
-  const useMock = !config.microsoft.clientId || req.query.mock === 'true';
-  let meeting;
+}, async (req, res, next) => {
   try {
-    meeting = useMock
-      ? mockScheduleMeeting(candidate.fullName)
-      : await scheduleTeamsMeeting(req.session.msAccessToken, {
-          candidateName: candidate.fullName, interviewerEmail, scheduledAt, durationMinutes,
-        });
-  } catch (e) {
-    return res.status(502).json({ error: e.message });
-  }
+    const { candidateId, scheduledAt, durationMinutes = 45, interviewerEmail, candidateEmail } = req.body;
+    if (!candidateId || !scheduledAt || !interviewerEmail)
+      return res.status(400).json({ error: 'candidateId, scheduledAt, interviewerEmail required' });
 
-  const interview = await db.interview.create({
-    data: {
-      candidateId, scheduledAt: new Date(scheduledAt), durationMinutes, interviewerEmail,
-      teamsMeetingUrl: meeting.teamsMeetingUrl, teamsEventId: meeting.teamsEventId,
-    },
-  });
-  res.status(201).json(interview);
+    const candidate = await db.candidate.findUnique({
+      where: { id: candidateId },
+      include: { job: { select: { title: true } } },
+    });
+    if (!candidate) return res.status(404).json({ error: 'Candidate not found' });
+
+    const jobTitle = candidate.job?.title ?? 'Unknown Role';
+    const useMock = !config.microsoft.clientId || req.query.mock === 'true';
+    let meeting;
+    try {
+      meeting = useMock
+        ? mockScheduleMeeting(candidate.fullName, jobTitle)
+        : await scheduleTeamsMeeting(req.session.msAccessToken, {
+            candidateName: candidate.fullName, candidateEmail: candidateEmail || null,
+            jobTitle, interviewerEmail, scheduledAt, durationMinutes,
+          });
+    } catch (e) {
+      return res.status(502).json({ error: e.message });
+    }
+
+    const interview = await db.interview.create({
+      data: {
+        candidateId, scheduledAt: new Date(scheduledAt), durationMinutes,
+        interviewerEmail, candidateEmail: candidateEmail || null,
+        teamsMeetingUrl: meeting.teamsMeetingUrl, teamsEventId: meeting.teamsEventId,
+      },
+    });
+    res.status(201).json(interview);
+  } catch (e) { next(e); }
 });
 
-interviewsRouter.get('/', async (req, res) => {
-  const where = req.query.candidateId ? { candidateId: req.query.candidateId } : {};
-  res.json(await db.interview.findMany({ where, orderBy: { scheduledAt: 'asc' } }));
+interviewsRouter.get('/', async (req, res, next) => {
+  try {
+    let where = {};
+    if (req.query.candidateId) {
+      where = { candidateId: req.query.candidateId };
+    } else if (req.query.jobId) {
+      const candidates = await db.candidate.findMany({
+        where: { jobId: req.query.jobId },
+        select: { id: true },
+      });
+      where = { candidateId: { in: candidates.map(c => c.id) } };
+    }
+
+    const interviews = await db.interview.findMany({
+      where,
+      orderBy: { scheduledAt: 'asc' },
+      include: {
+        candidate: { select: { fullName: true, verdict: true } },
+      },
+    });
+    res.json(interviews);
+  } catch (e) { next(e); }
 });
 
-interviewsRouter.patch('/:id/status', async (req, res) => {
-  const { status } = req.body;
-  if (!['SCHEDULED', 'COMPLETED', 'CANCELLED'].includes(status))
-    return res.status(400).json({ error: 'Invalid status' });
-  res.json(await db.interview.update({ where: { id: req.params.id }, data: { status } }));
+interviewsRouter.patch('/:id/status', async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    if (!['SCHEDULED', 'COMPLETED', 'CANCELLED'].includes(status))
+      return res.status(400).json({ error: 'Invalid status' });
+    res.json(await db.interview.update({ where: { id: req.params.id }, data: { status } }));
+  } catch (e) { next(e); }
 });
