@@ -40,6 +40,36 @@ jobsRouter.get('/', async (_, res) => {
   res.json(jobs);
 });
 
+jobsRouter.patch('/:id', async (req, res) => {
+  const { title, description, intake, postToLinkedIn } = req.body;
+  let linkedinJobId = null, linkedinPostUrl = null, status = undefined;
+
+  if (postToLinkedIn) {
+    const useMock = !config.linkedin.clientId || req.query.mock === 'true';
+    try {
+      const r = useMock
+        ? mockPostJob(title)
+        : await postJobToLinkedIn(req.session.linkedinToken, { title, description });
+      linkedinJobId = r.linkedinJobId;
+      linkedinPostUrl = r.linkedinPostUrl;
+      status = 'POSTED';
+    } catch (e) {
+      return res.status(502).json({ error: e.message });
+    }
+  }
+
+  const data = {};
+  if (title !== undefined)       data.title = title;
+  if (description !== undefined) data.description = description;
+  if (intake !== undefined)      data.intake = intake;
+  if (status)                    data.status = status;
+  if (linkedinJobId)             data.linkedinJobId = linkedinJobId;
+  if (linkedinPostUrl)           data.linkedinPostUrl = linkedinPostUrl;
+
+  const job = await db.job.update({ where: { id: req.params.id }, data });
+  res.json(job);
+});
+
 jobsRouter.patch('/:id/status', async (req, res) => {
   const { status } = req.body;
   const allowed = ['DRAFT', 'POSTED', 'CLOSED', 'DELETED'];
