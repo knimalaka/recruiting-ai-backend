@@ -66,6 +66,23 @@ interviewsRouter.get('/', async (req, res, next) => {
         candidate: { select: { fullName: true, verdict: true } },
       },
     });
+
+    // Auto-complete any SCHEDULED interviews whose end time has passed
+    const now = new Date();
+    const expired = interviews.filter(iv => {
+      if (iv.status !== 'SCHEDULED') return false;
+      const endTime = new Date(iv.scheduledAt.getTime() + iv.durationMinutes * 60 * 1000);
+      return endTime < now;
+    });
+
+    if (expired.length > 0) {
+      await db.interview.updateMany({
+        where: { id: { in: expired.map(iv => iv.id) } },
+        data: { status: 'COMPLETED' },
+      });
+      expired.forEach(iv => { iv.status = 'COMPLETED'; });
+    }
+
     res.json(interviews);
   } catch (e) { next(e); }
 });
