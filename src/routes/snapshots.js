@@ -15,8 +15,8 @@ snapshotsRouter.post('/evaluate', async (req, res, next) => {
     if (frames.length > 10)
       return res.status(400).json({ error: 'max 10 frames' });
 
-    const bestIndex = await evaluateBestFrame(frames);
-    res.json({ bestIndex, bestFrame: frames[bestIndex] });
+    const { bestIndex, face } = await evaluateBestFrame(frames);
+    res.json({ bestIndex, bestFrame: frames[bestIndex], face });
   } catch (e) { next(e); }
 });
 
