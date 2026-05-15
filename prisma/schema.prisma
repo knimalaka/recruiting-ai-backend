@@ -37,6 +37,7 @@ model Candidate {
   suggestedQs     Json?
   interviewMark   Int?
   interviewRemark String?     @db.Text
+  snapshotUrl     String?     @db.Text
   interviews      Interview[]
   createdAt       DateTime    @default(now())
 
