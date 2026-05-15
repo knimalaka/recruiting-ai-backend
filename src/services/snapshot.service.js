@@ -1,8 +1,6 @@
 import fetch from 'node-fetch';
 import { config } from '../config.js';
 
-const GRAPH = 'https://graph.microsoft.com/v1.0';
-
 /**
  * Ask Claude Vision to pick the best frame from an array of base64 JPEGs.
  * Returns the zero-based index of the best frame.
@@ -50,36 +48,3 @@ export async function evaluateBestFrame(frames) {
   return Number.isNaN(idx) ? 0 : Math.min(idx, frames.length - 1);
 }
 
-/**
- * Upload a JPEG buffer to the configured SharePoint folder.
- * Uses the Graph site-path API — works with any SharePoint site URL.
- * Returns the SharePoint webUrl of the uploaded file.
- *
- * Requires env vars:
- *   SHAREPOINT_SITE        = "raketman.sharepoint.com:/sites/RaketmanDMS"
- *   SHAREPOINT_FOLDER_PATH = "HR/Candidate Photos"
- */
-export async function uploadToSharePoint(accessToken, imageBuffer, filename) {
-  const { site, folderPath } = config.sharepoint;
-  if (!site || !folderPath) throw new Error('SHAREPOINT_SITE and SHAREPOINT_FOLDER_PATH env vars required');
-
-  // Encode each path segment but keep slashes intact
-  const encodedFolder = folderPath.split('/').map(s => encodeURIComponent(s)).join('/');
-
-  const uploadRes = await fetch(
-    `${GRAPH}/sites/${site}:/drive/root:/${encodedFolder}/${encodeURIComponent(filename)}:/content`,
-    {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'image/jpeg',
-      },
-      body: imageBuffer,
-    }
-  );
-  if (!uploadRes.ok) {
-    throw new Error(`SharePoint upload failed: ${await uploadRes.text()}`);
-  }
-  const item = await uploadRes.json();
-  return item.webUrl;
-}

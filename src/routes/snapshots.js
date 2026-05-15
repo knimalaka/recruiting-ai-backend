@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db/client.js';
-import { evaluateBestFrame, uploadToSharePoint } from '../services/snapshot.service.js';
+import { evaluateBestFrame } from '../services/snapshot.service.js';
 
 export const snapshotsRouter = Router();
 
@@ -34,17 +34,6 @@ snapshotsRouter.post('/save', async (req, res, next) => {
     if (!candidate) return res.status(404).json({ error: 'Candidate not found' });
 
     const snapshotUrl = `data:image/jpeg;base64,${frame}`;
-
-    // Best-effort SharePoint upload — non-fatal if token missing or SP unavailable
-    const accessToken = req.session?.msAccessToken;
-    if (accessToken) {
-      try {
-        const buf = Buffer.from(frame, 'base64');
-        await uploadToSharePoint(accessToken, buf, `${candidateId}.jpg`);
-      } catch (spErr) {
-        console.warn('[snapshot] SharePoint upload skipped:', spErr.message);
-      }
-    }
 
     await db.candidate.update({
       where: { id: candidateId },

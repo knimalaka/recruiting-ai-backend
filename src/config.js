@@ -29,8 +29,4 @@ export const config = {
     redirectUri:  process.env.GOOGLE_REDIRECT_URI || 'http://localhost:3001/auth/google/callback',
     cvInbox:      process.env.CV_INBOX_EMAIL || 'careers@raketman.io',
   },
-  sharepoint: {
-    site:       process.env.SHAREPOINT_SITE        || '',
-    folderPath: process.env.SHAREPOINT_FOLDER_PATH || '',
-  },
 };
