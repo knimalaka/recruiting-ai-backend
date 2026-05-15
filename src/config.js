@@ -30,6 +30,7 @@ export const config = {
     cvInbox:      process.env.CV_INBOX_EMAIL || 'careers@raketman.io',
   },
   sharepoint: {
-    snapshotFolderUrl: process.env.SHAREPOINT_SNAPSHOT_FOLDER_URL || '',
+    site:       process.env.SHAREPOINT_SITE        || '',
+    folderPath: process.env.SHAREPOINT_FOLDER_PATH || '',
   },
 };

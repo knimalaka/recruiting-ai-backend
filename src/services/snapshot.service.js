@@ -50,29 +50,24 @@ export async function evaluateBestFrame(frames) {
   return Number.isNaN(idx) ? 0 : Math.min(idx, frames.length - 1);
 }
 
-function encodeShareUrl(url) {
-  return 'u!' + Buffer.from(url).toString('base64url');
-}
-
 /**
  * Upload a JPEG buffer to the configured SharePoint folder.
+ * Uses the Graph site-path API — works with any SharePoint site URL.
  * Returns the SharePoint webUrl of the uploaded file.
+ *
+ * Requires env vars:
+ *   SHAREPOINT_SITE        = "raketman.sharepoint.com:/sites/RaketmanDMS"
+ *   SHAREPOINT_FOLDER_PATH = "HR/Candidate Photos"
  */
 export async function uploadToSharePoint(accessToken, imageBuffer, filename) {
-  const shareId = encodeShareUrl(config.sharepoint.snapshotFolderUrl);
+  const { site, folderPath } = config.sharepoint;
+  if (!site || !folderPath) throw new Error('SHAREPOINT_SITE and SHAREPOINT_FOLDER_PATH env vars required');
 
-  const folderRes = await fetch(`${GRAPH}/shares/${shareId}/driveItem`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!folderRes.ok) {
-    throw new Error(`SharePoint folder resolve failed: ${await folderRes.text()}`);
-  }
-  const folder = await folderRes.json();
-  const driveId = folder.parentReference?.driveId;
-  const folderId = folder.id;
+  // Encode each path segment but keep slashes intact
+  const encodedFolder = folderPath.split('/').map(s => encodeURIComponent(s)).join('/');
 
   const uploadRes = await fetch(
-    `${GRAPH}/drives/${driveId}/items/${folderId}:/${filename}:/content`,
+    `${GRAPH}/sites/${site}:/drive/root:/${encodedFolder}/${encodeURIComponent(filename)}:/content`,
     {
       method: 'PUT',
       headers: {
