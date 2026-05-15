@@ -16,7 +16,17 @@ candidatesRouter.post('/', async (req, res, next) => {
       update: {},
       create: { jobId, fullName, cvFileName: cvFileName || 'cv.pdf', cvText: sanitizedCvText, cvHash, linkedinProfile },
     });
-    res.status(200).json(c);
+
+    const crossRoleMatches = await db.candidate.findMany({
+      where: { cvHash, jobId: { not: jobId } },
+      select: { jobId: true, job: { select: { title: true } } },
+      distinct: ['jobId'],
+    });
+
+    res.status(200).json({
+      ...c,
+      duplicateOf: crossRoleMatches.map(d => ({ jobId: d.jobId, jobTitle: d.job.title })),
+    });
   } catch (e) { next(e); }
 });
 
