@@ -11,6 +11,7 @@ import { authRouter } from './routes/auth.js';
 import { interviewsRouter } from './routes/interviews.js';
 import { gmailRouter } from './routes/gmail.js';
 import { snapshotsRouter } from './routes/snapshots.js';
+import { chatRouter } from './routes/chat.js';
 
 const app = express();
 
@@ -53,6 +54,7 @@ app.use('/shortlist', shortlistRouter);
 app.use('/interviews', interviewsRouter);
 app.use('/gmail', gmailRouter);
 app.use('/snapshots', snapshotsRouter);
+app.use('/chat', chatRouter);
 
 // Global error handler — catches unhandled errors in async route handlers
 app.use((err, req, res, _next) => {
