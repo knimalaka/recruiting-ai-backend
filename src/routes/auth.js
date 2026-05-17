@@ -30,12 +30,18 @@ authRouter.get('/linkedin/callback', async (req, res) => {
   res.redirect(`${config.frontendUrl}/post-job?connected=linkedin`);
 });
 
+// Microsoft auth status
+authRouter.get('/microsoft/status', (req, res) => {
+  const connected = !!req.session.msAccessToken;
+  res.json({ connected });
+});
+
 // Microsoft OAuth
 authRouter.get('/microsoft', (req, res) => {
   const p = new URLSearchParams({
     client_id: config.microsoft.clientId, response_type: 'code', response_mode: 'query',
     redirect_uri: config.microsoft.redirectUri,
-    scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite User.Read offline_access',
+    scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite User.Read Files.ReadWrite.All offline_access',
   });
   res.redirect(`https://login.microsoftonline.com/${config.microsoft.tenantId}/oauth2/v2.0/authorize?${p}`);
 });

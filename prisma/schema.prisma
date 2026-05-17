@@ -27,6 +27,7 @@ model Candidate {
   linkedinProfile String?
   cvFileName      String
   cvText          String      @db.Text
+  cvHash          String?
   overallScore    Int?
   verdict         String?
   criteriaScores  Json?
@@ -36,8 +37,11 @@ model Candidate {
   suggestedQs     Json?
   interviewMark   Int?
   interviewRemark String?     @db.Text
+  snapshotUrl     String?     @db.Text
   interviews      Interview[]
   createdAt       DateTime    @default(now())
+
+  @@unique([jobId, cvHash])
 }
 
 model Interview {
@@ -49,6 +53,7 @@ model Interview {
   teamsMeetingUrl  String?
   teamsEventId     String?
   interviewerEmail String
+  candidateEmail   String?
   status           InterviewStatus @default(SCHEDULED)
   createdAt        DateTime        @default(now())
 }
@@ -57,6 +62,7 @@ enum JobStatus {
   DRAFT
   POSTED
   CLOSED
+  DELETED
 }
 
 enum InterviewStatus {
