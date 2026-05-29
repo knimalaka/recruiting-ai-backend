@@ -67,7 +67,7 @@ onboardingRouter.get('/:id', async (req, res, next) => {
 // Create submission
 onboardingRouter.post('/', async (req, res, next) => {
   try {
-    const { candidateId, fullName, designation, email, startDate, sendWelcomeEmail } = req.body;
+    const { candidateId, fullName, designation, email, startDate, sendWelcomeEmail, personalData } = req.body;
     if (!fullName || !email) return res.status(400).json({ error: 'fullName and email required' });
 
     const actorEmail = req.session.user.email;
@@ -79,6 +79,7 @@ onboardingRouter.post('/', async (req, res, next) => {
         email,
         startDate: startDate ? new Date(startDate) : null,
         sendWelcomeEmail: sendWelcomeEmail ?? false,
+        personalData: personalData || null,
         createdBy: actorEmail,
       },
     });
