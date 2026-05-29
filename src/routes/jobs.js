@@ -32,6 +32,14 @@ jobsRouter.post('/', async (req, res) => {
   res.status(201).json(job);
 });
 
+jobsRouter.get('/stats', async (_, res) => {
+  const [open, total] = await Promise.all([
+    db.job.count({ where: { status: { in: ['DRAFT', 'POSTED'] } } }),
+    db.job.count({ where: { status: { not: 'DELETED' } } }),
+  ]);
+  res.json({ open, total });
+});
+
 jobsRouter.get('/', async (_, res) => {
   const jobs = await db.job.findMany({
     where: { status: { not: 'DELETED' } },

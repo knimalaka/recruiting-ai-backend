@@ -2,6 +2,7 @@ import { Router } from 'express';
 import fetch from 'node-fetch';
 import { google } from 'googleapis';
 import { config } from '../config.js';
+import { db } from '../db/client.js';
 
 export const authRouter = Router();
 
@@ -60,10 +61,56 @@ authRouter.get('/microsoft/callback', async (req, res) => {
     }
   );
   const t = await r.json();
+
+  // Fetch user profile from MS Graph
+  const meRes = await fetch('https://graph.microsoft.com/v1.0/me', {
+    headers: { Authorization: `Bearer ${t.access_token}` },
+  });
+  const me = await meRes.json();
+  const email = me.mail || me.userPrincipalName || '';
+
+  // Check against allowlist
+  const user = await db.user.findUnique({ where: { email } });
+  if (!user || !user.active) {
+    req.session.destroy(() => {});
+    return res.redirect(`${config.frontendUrl}/login?error=unauthorized`);
+  }
+
+  // Fetch photo (small, base64)
+  let photoUrl = null;
+  try {
+    const photoRes = await fetch('https://graph.microsoft.com/v1.0/me/photos/48x48/$value', {
+      headers: { Authorization: `Bearer ${t.access_token}` },
+    });
+    if (photoRes.ok) {
+      const buf = await photoRes.buffer();
+      photoUrl = `data:image/jpeg;base64,${buf.toString('base64')}`;
+    }
+  } catch { /* photo optional */ }
+
+  // Update user record with latest name/photo
+  await db.user.update({
+    where: { email },
+    data: { name: me.displayName || user.name, photoUrl: photoUrl || user.photoUrl },
+  });
+
   req.session.msAccessToken  = t.access_token;
   req.session.msRefreshToken = t.refresh_token;
   req.session.msTokenExpiry  = Date.now() + t.expires_in * 1000;
-  res.redirect(`${config.frontendUrl}/interviews?connected=microsoft`);
+  req.session.user = { id: user.id, email: user.email, name: me.displayName || user.name, photoUrl };
+
+  res.redirect(`${config.frontendUrl}/`);
+});
+
+// Current session user
+authRouter.get('/me', (req, res) => {
+  if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  res.json(req.session.user);
+});
+
+// Logout
+authRouter.post('/logout', (req, res) => {
+  req.session.destroy(() => res.json({ ok: true }));
 });
 
 // Google OAuth
