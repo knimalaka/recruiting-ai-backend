@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db/client.js';
 import { userGuard } from '../middleware/userGuard.js';
-import { initDeptRows, cascadeUnlock, syncSubmissionStatus } from '../services/onboarding.service.js';
+import { initDeptRows, syncSubmissionStatus } from '../services/onboarding.service.js';
 
 export const onboardingRouter = Router();
 onboardingRouter.use(userGuard);
@@ -152,11 +152,6 @@ onboardingRouter.patch('/:id/dept/:dept', async (req, res, next) => {
       await db.onboardingAudit.create({
         data: { submissionId: id, department: dept, action: 'FORM_UPDATED', createdBy: actorEmail },
       });
-    }
-
-    // Cascade: if HRM just completed, unlock parallel depts
-    if (dept === 'HRM' && status === 'COMPLETED' && existing.status !== 'COMPLETED') {
-      await cascadeUnlock(id, actorEmail);
     }
 
     await syncSubmissionStatus(id);
