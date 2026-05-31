@@ -85,9 +85,9 @@ model OnboardingSubmission {
   id               String     @id @default(cuid())
   candidateId      String?
   candidate        Candidate? @relation(fields: [candidateId], references: [id])
-  fullName         String
-  designation      String?
-  email            String
+  fullName         String?
+  designation      String
+  email            String?
   startDate        DateTime?
   sendWelcomeEmail Boolean    @default(false)
   status           SubmissionStatus @default(IN_PROGRESS)
