@@ -92,6 +92,8 @@ model OnboardingSubmission {
   sendWelcomeEmail Boolean    @default(false)
   status           SubmissionStatus @default(IN_PROGRESS)
   personalData     Json?
+  infoIT           Json?
+  infoMarketing    Json?
   createdAt        DateTime   @default(now())
   createdBy        String
   formData         OnboardingFormData[]

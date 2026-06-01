@@ -115,6 +115,36 @@ onboardingRouter.patch('/:id/personal', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Update Info IT form data
+onboardingRouter.patch('/:id/info-it', async (req, res, next) => {
+  try {
+    const { infoIT } = req.body;
+    const submission = await db.onboardingSubmission.update({
+      where: { id: req.params.id },
+      data: { infoIT },
+    });
+    await db.onboardingAudit.create({
+      data: { submissionId: req.params.id, action: 'FORM_UPDATED', department: 'IT', createdBy: req.session.user.email },
+    });
+    res.json(submission);
+  } catch (e) { next(e); }
+});
+
+// Update Info Marketing form data
+onboardingRouter.patch('/:id/info-marketing', async (req, res, next) => {
+  try {
+    const { infoMarketing } = req.body;
+    const submission = await db.onboardingSubmission.update({
+      where: { id: req.params.id },
+      data: { infoMarketing },
+    });
+    await db.onboardingAudit.create({
+      data: { submissionId: req.params.id, action: 'FORM_UPDATED', department: 'MARKETING', createdBy: req.session.user.email },
+    });
+    res.json(submission);
+  } catch (e) { next(e); }
+});
+
 // Update dept form data + status
 onboardingRouter.patch('/:id/dept/:dept', async (req, res, next) => {
   try {
