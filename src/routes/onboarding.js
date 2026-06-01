@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../db/client.js';
 import { userGuard } from '../middleware/userGuard.js';
 import { initDeptRows, syncSubmissionStatus } from '../services/onboarding.service.js';
+import { sendEmailViaMicrosoft, welcomeEmailHtml, jobOfferEmailHtml, deptNotificationEmailHtml } from '../services/email.service.js';
 
 export const onboardingRouter = Router();
 onboardingRouter.use(userGuard);
@@ -112,6 +113,61 @@ onboardingRouter.patch('/:id/personal', async (req, res, next) => {
     });
 
     res.json(submission);
+  } catch (e) { next(e); }
+});
+
+// Send welcome email to work email
+onboardingRouter.post('/:id/send-welcome', async (req, res, next) => {
+  try {
+    const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
+    if (!s) return res.status(404).json({ error: 'Not found' });
+    const toEmail = req.body.toEmail || s.email;
+    if (!toEmail) return res.status(400).json({ error: 'No email address provided' });
+    if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected — please re-authenticate to send emails' });
+    const html = welcomeEmailHtml({ fullName: s.fullName, designation: s.designation, startDate: s.startDate });
+    await sendEmailViaMicrosoft(req.session.msAccessToken, {
+      to: toEmail, toName: s.fullName || undefined,
+      subject: `Welcome to Raketman${s.fullName ? `, ${s.fullName}` : ''}!`, html,
+    });
+    await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', createdBy: req.session.user.email } });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Send job offer email to private email
+onboardingRouter.post('/:id/send-job-offer', async (req, res, next) => {
+  try {
+    const { privateEmail } = req.body;
+    const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
+    if (!s) return res.status(404).json({ error: 'Not found' });
+    const toEmail = privateEmail || s.personalData?.private_email;
+    if (!toEmail) return res.status(400).json({ error: 'No private email provided' });
+    if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected — please re-authenticate to send emails' });
+    const html = jobOfferEmailHtml({ fullName: s.fullName, designation: s.designation });
+    await sendEmailViaMicrosoft(req.session.msAccessToken, {
+      to: toEmail, toName: s.fullName || undefined,
+      subject: `Your Job Offer — ${s.designation || 'Position at Raketman'}`, html,
+    });
+    await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', createdBy: req.session.user.email } });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Send dept notification email
+onboardingRouter.post('/:id/send-dept-notification', async (req, res, next) => {
+  try {
+    const { contactId, deptLabel } = req.body;
+    const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
+    const contact = await db.deptContact.findUnique({ where: { id: contactId } });
+    if (!s || !contact) return res.status(404).json({ error: 'Not found' });
+    if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected — please re-authenticate to send emails' });
+    const html = deptNotificationEmailHtml({ fullName: s.fullName, designation: s.designation, startDate: s.startDate, deptLabel });
+    await sendEmailViaMicrosoft(req.session.msAccessToken, {
+      to: contact.email, toName: contact.name || undefined,
+      subject: `New Hire Onboarding — ${s.fullName || s.designation}`, html,
+    });
+    await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', department: contact.department, createdBy: req.session.user.email } });
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 

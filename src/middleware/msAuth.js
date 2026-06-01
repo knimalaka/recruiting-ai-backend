@@ -30,7 +30,7 @@ export async function msAuth(req, res, next) {
           refresh_token: msRefreshToken,
           client_id: config.microsoft.clientId,
           client_secret: config.microsoft.clientSecret,
-          scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite User.Read offline_access',
+          scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite User.Read Files.ReadWrite.All Mail.Send offline_access',
         }),
       });
 

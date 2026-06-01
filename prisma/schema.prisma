@@ -149,3 +149,11 @@ enum SubmissionStatus {
   IN_PROGRESS
   COMPLETED
 }
+
+model DeptContact {
+  id         String         @id @default(cuid())
+  department OnboardingDept
+  name       String?
+  email      String
+  createdAt  DateTime       @default(now())
+}
