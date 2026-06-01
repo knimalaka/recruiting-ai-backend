@@ -12,6 +12,10 @@ import { interviewsRouter } from './routes/interviews.js';
 import { gmailRouter } from './routes/gmail.js';
 import { snapshotsRouter } from './routes/snapshots.js';
 import { chatRouter } from './routes/chat.js';
+import { usersRouter } from './routes/users.js';
+import { onboardingRouter } from './routes/onboarding.js';
+import { deptContactsRouter } from './routes/dept-contacts.js';
+import { userGuard } from './middleware/userGuard.js';
 
 const app = express();
 
@@ -48,13 +52,16 @@ app.use(session({
 
 app.get('/health', (_, res) => res.json({ ok: true, service: 'hr-backend' }));
 app.use('/auth', authRouter);
-app.use('/jobs', jobsRouter);
-app.use('/candidates', candidatesRouter);
-app.use('/shortlist', shortlistRouter);
-app.use('/interviews', interviewsRouter);
-app.use('/gmail', gmailRouter);
-app.use('/snapshots', snapshotsRouter);
-app.use('/chat', chatRouter);
+app.use('/jobs', userGuard, jobsRouter);
+app.use('/candidates', userGuard, candidatesRouter);
+app.use('/shortlist', userGuard, shortlistRouter);
+app.use('/interviews', userGuard, interviewsRouter);
+app.use('/gmail', userGuard, gmailRouter);
+app.use('/snapshots', userGuard, snapshotsRouter);
+app.use('/chat', userGuard, chatRouter);
+app.use('/users', usersRouter);
+app.use('/onboarding', onboardingRouter);
+app.use('/dept-contacts', deptContactsRouter);
 
 // Global error handler — catches unhandled errors in async route handlers
 app.use((err, req, res, _next) => {

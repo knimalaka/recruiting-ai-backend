@@ -39,6 +39,7 @@ model Candidate {
   interviewRemark String?     @db.Text
   snapshotUrl     String?     @db.Text
   interviews      Interview[]
+  onboardingSubmissions OnboardingSubmission[]
   createdAt       DateTime    @default(now())
 
   @@unique([jobId, cvHash])
@@ -69,4 +70,90 @@ enum InterviewStatus {
   SCHEDULED
   COMPLETED
   CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  photoUrl  String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model OnboardingSubmission {
+  id               String     @id @default(cuid())
+  candidateId      String?
+  candidate        Candidate? @relation(fields: [candidateId], references: [id])
+  fullName         String?
+  designation      String
+  email            String?
+  startDate        DateTime?
+  sendWelcomeEmail Boolean    @default(false)
+  status           SubmissionStatus @default(IN_PROGRESS)
+  personalData     Json?
+  infoIT           Json?
+  infoMarketing    Json?
+  createdAt        DateTime   @default(now())
+  createdBy        String
+  formData         OnboardingFormData[]
+  auditHistory     OnboardingAudit[]
+}
+
+model OnboardingFormData {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   OnboardingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  department   OnboardingDept
+  status       DeptStatus           @default(NOT_STARTED)
+  data         Json?
+  completedAt  DateTime?
+  completedBy  String?
+
+  @@unique([submissionId, department])
+}
+
+model OnboardingAudit {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   OnboardingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  department   OnboardingDept?
+  action       String
+  fromStatus   String?
+  toStatus     String?
+  createdBy    String
+  createdAt    DateTime             @default(now())
+}
+
+enum OnboardingDept {
+  HRM
+  HR_BP
+  HR_LD
+  HR_FLEET
+  IT
+  MARKETING
+  PURCHASING
+  OWN_DEPT
+  FINANCE
+  SALES
+}
+
+enum DeptStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  NOT_NEEDED
+}
+
+enum SubmissionStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model DeptContact {
+  id         String         @id @default(cuid())
+  department OnboardingDept
+  name       String?
+  email      String
+  createdAt  DateTime       @default(now())
 }

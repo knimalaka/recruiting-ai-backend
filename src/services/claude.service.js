@@ -1,6 +1,60 @@
 import fetch from 'node-fetch';
 import { config } from '../config.js';
 
+export async function extractPersonalData(cvText) {
+  if (!config.anthropicApiKey) {
+    // Mock: return only the name parsed naively
+    const emailMatch = cvText.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+    const phoneMatch = cvText.match(/[\+\d][\d\s\-().]{7,}/);
+    return {
+      private_email: emailMatch?.[0] ?? '',
+      telephone_number: phoneMatch?.[0]?.trim() ?? '',
+    };
+  }
+
+  const prompt = `Extract personal data from the following CV text. Return ONLY valid JSON — no markdown, no prose.
+
+CV TEXT:
+${cvText}
+
+Return this exact JSON (use empty string "" for any field not found):
+{
+  "name_surname": "",
+  "private_email": "",
+  "telephone_number": "",
+  "cell_phone": "",
+  "street_number": "",
+  "postal_number": "",
+  "birthplace": "",
+  "date_of_birth": "",
+  "nationality": "",
+  "passport_ni_number": "",
+  "marital_status": "",
+  "study_certificate": "",
+  "date_finished_school": "",
+  "emergency_contact": ""
+}`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.anthropicApiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 800,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+
+  if (!res.ok) throw new Error(`Claude API: ${await res.text()}`);
+  const data = await res.json();
+  const raw = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  return JSON.parse(raw.replace(/```json|```/g, '').trim());
+}
+
 export async function runShortlist({ intakeText, jd, candidates, anchorCandidates = [] }) {
   // Mock mode: return plausible data without hitting Claude API
   if (!config.anthropicApiKey) {
