@@ -5,18 +5,24 @@ import { config } from '../config.js';
 
 export const chatRouter = Router();
 
-// Build a plain-text snapshot of all recruiting data for the system prompt
+// Build a plain-text snapshot of all recruiting + onboarding data for the system prompt
 async function buildContext() {
-  const jobs = await db.job.findMany({
-    where: { status: { not: 'DELETED' } },
-    orderBy: { createdAt: 'asc' },
-    include: {
-      candidates: {
-        orderBy: { overallScore: 'desc' },
-        include: { interviews: { orderBy: { scheduledAt: 'asc' } } },
+  const [jobs, onboardings] = await Promise.all([
+    db.job.findMany({
+      where: { status: { not: 'DELETED' } },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        candidates: {
+          orderBy: { overallScore: 'desc' },
+          include: { interviews: { orderBy: { scheduledAt: 'asc' } } },
+        },
       },
-    },
-  });
+    }),
+    db.onboardingSubmission.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { formData: { orderBy: { department: 'asc' } } },
+    }),
+  ]);
 
   const today = new Date().toISOString().split('T')[0];
   const lines = [`=== DATE: ${today} ===`, ''];
@@ -79,6 +85,21 @@ async function buildContext() {
     lines.push('');
   }
 
+  // Onboarding submissions
+  lines.push('=== ONBOARDING ===');
+  if (onboardings.length === 0) {
+    lines.push('No onboarding records.');
+  } else {
+    for (const s of onboardings) {
+      const start = s.startDate ? new Date(s.startDate).toLocaleDateString('en-GB') : 'TBD';
+      lines.push(`- ${s.fullName || '(no name)'} | ${s.designation} | Start: ${start} | Status: ${s.status}`);
+      for (const f of s.formData) {
+        lines.push(`    ${f.department}: ${f.status}`);
+      }
+    }
+  }
+  lines.push('');
+
   return lines.join('\n');
 }
 
@@ -101,13 +122,13 @@ chatRouter.post('/', async (req, res, next) => {
     const today = new Date().toISOString().split('T')[0];
 
     const systemPrompt =
-      `You are a read-only recruiting assistant for Raketman. ` +
-      `Answer ONLY questions about the recruiting data provided below. ` +
-      `If asked anything outside recruitment (coding help, general knowledge, opinions, etc.), ` +
-      `politely decline and redirect the user to ask about the recruitment data. ` +
+      `You are a read-only HR assistant for Raketman covering both recruitment and onboarding. ` +
+      `Answer ONLY questions about the data provided below. ` +
+      `If asked anything outside recruitment or onboarding (coding help, general knowledge, opinions, etc.), ` +
+      `politely decline and redirect the user to ask about the HR data. ` +
       `Never suggest, offer, or imply creating, updating, or deleting any data. ` +
       `Be concise and factual. Today is ${today}.\n\n` +
-      `RECRUITING DATA:\n${context}`;
+      `HR DATA:\n${context}`;
 
     const apiMessages = messages.map(m => ({
       role: m.role,
