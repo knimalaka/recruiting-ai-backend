@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { db } from '../db/client.js';
+import { extractPersonalData } from '../services/claude.service.js';
 
 export const candidatesRouter = Router();
 
@@ -39,6 +40,19 @@ candidatesRouter.get('/', async (req, res, next) => {
       orderBy: { overallScore: 'desc' },
     });
     res.json(cs);
+  } catch (e) { next(e); }
+});
+
+// Extract personal data from a candidate's CV using Claude
+candidatesRouter.get('/:id/extract-personal', async (req, res, next) => {
+  try {
+    const candidate = await db.candidate.findUnique({ where: { id: req.params.id } });
+    if (!candidate) return res.status(404).json({ error: 'Candidate not found' });
+    if (!candidate.cvText) return res.json({});
+    const extracted = await extractPersonalData(candidate.cvText);
+    // Remove empty string values so the frontend only gets populated fields
+    const filtered = Object.fromEntries(Object.entries(extracted).filter(([, v]) => v && v.trim() !== ''));
+    res.json(filtered);
   } catch (e) { next(e); }
 });
 
