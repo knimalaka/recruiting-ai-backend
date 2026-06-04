@@ -99,9 +99,12 @@ onboardingRouter.post('/', async (req, res, next) => {
 onboardingRouter.patch('/:id/personal', async (req, res, next) => {
   try {
     const { personalData } = req.body;
+    const data = { personalData };
+    // Sync name_surname → fullName so the dashboard stays up to date
+    if (personalData?.name_surname) data.fullName = personalData.name_surname;
     const submission = await db.onboardingSubmission.update({
       where: { id: req.params.id },
-      data: { personalData },
+      data,
     });
 
     await db.onboardingAudit.create({
