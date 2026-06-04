@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db/client.js';
 import { userGuard } from '../middleware/userGuard.js';
+import { msAuth } from '../middleware/msAuth.js';
 import { initDeptRows, syncSubmissionStatus } from '../services/onboarding.service.js';
 import { sendEmailViaMicrosoft, welcomeEmailHtml, jobOfferEmailHtml, deptNotificationEmailHtml } from '../services/email.service.js';
 
@@ -120,7 +121,7 @@ onboardingRouter.patch('/:id/personal', async (req, res, next) => {
 });
 
 // Send welcome email to work email
-onboardingRouter.post('/:id/send-welcome', async (req, res, next) => {
+onboardingRouter.post('/:id/send-welcome', msAuth, async (req, res, next) => {
   try {
     const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
     if (!s) return res.status(404).json({ error: 'Not found' });
@@ -138,7 +139,7 @@ onboardingRouter.post('/:id/send-welcome', async (req, res, next) => {
 });
 
 // Send job offer email to private email
-onboardingRouter.post('/:id/send-job-offer', async (req, res, next) => {
+onboardingRouter.post('/:id/send-job-offer', msAuth, async (req, res, next) => {
   try {
     const { privateEmail } = req.body;
     const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
@@ -157,7 +158,7 @@ onboardingRouter.post('/:id/send-job-offer', async (req, res, next) => {
 });
 
 // Send dept notification email
-onboardingRouter.post('/:id/send-dept-notification', async (req, res, next) => {
+onboardingRouter.post('/:id/send-dept-notification', msAuth, async (req, res, next) => {
   try {
     const { contactId, deptLabel } = req.body;
     const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
