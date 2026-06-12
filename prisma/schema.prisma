@@ -94,10 +94,39 @@ model OnboardingSubmission {
   personalData     Json?
   infoIT           Json?
   infoMarketing    Json?
+  offerStatus      OfferStatus?
+  offerToken       String?    @unique
+  offerRespondedAt DateTime?
+  welcomeEmailSentAt DateTime?
+  contractEmailSentAt DateTime?
+  offerSenderEmail String?
+  offerSenderRefreshToken String? @db.Text
   createdAt        DateTime   @default(now())
   createdBy        String
   formData         OnboardingFormData[]
   auditHistory     OnboardingAudit[]
+  documents        OnboardingDocument[]
+}
+
+model OnboardingDocument {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   OnboardingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  fileName     String
+  docType      String   @default("OTHER")   // JOB_OFFER | CONTRACT | OTHER
+  source       String   @default("UPLOADED") // UPLOADED | GENERATED
+  webUrl       String?  @db.Text             // SharePoint link
+  driveId      String?
+  driveItemId  String?
+  sizeBytes    Int?
+  createdBy    String
+  createdAt    DateTime @default(now())
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
 }
 
 model OnboardingFormData {

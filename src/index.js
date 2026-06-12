@@ -15,6 +15,7 @@ import { chatRouter } from './routes/chat.js';
 import { usersRouter } from './routes/users.js';
 import { onboardingRouter } from './routes/onboarding.js';
 import { deptContactsRouter } from './routes/dept-contacts.js';
+import { publicRouter } from './routes/public.js';
 import { userGuard } from './middleware/userGuard.js';
 
 const app = express();
@@ -51,6 +52,7 @@ app.use(session({
 }));
 
 app.get('/health', (_, res) => res.json({ ok: true, service: 'hr-backend' }));
+app.use('/public', publicRouter);
 app.use('/auth', authRouter);
 app.use('/jobs', userGuard, jobsRouter);
 app.use('/candidates', userGuard, candidatesRouter);
