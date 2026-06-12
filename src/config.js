@@ -8,6 +8,7 @@ const need = (key) => {
 export const config = {
   port: Number(process.env.PORT) || 3001,
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  backendUrl: process.env.BACKEND_URL || `http://localhost:${Number(process.env.PORT) || 3001}`,
   sessionSecret: need('SESSION_SECRET'),
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
   databaseUrl: need('DATABASE_URL'),
