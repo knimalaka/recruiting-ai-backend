@@ -9,7 +9,7 @@ import { initDeptRows, syncSubmissionStatus } from '../services/onboarding.servi
 import {
   sendEmailViaMicrosoft, textToHtml,
   welcomeEmailText, jobOfferEmailText, deptNotificationEmailText,
-  offerButtonsHtml,
+  offerButtonsHtml, deptLinkHtml,
 } from '../services/email.service.js';
 import { uploadToSharePoint, downloadFromSharePoint } from '../services/sharepoint.service.js';
 import { generateLetterPdf, TERM_FIELDS } from '../services/pdf.service.js';
@@ -242,7 +242,10 @@ onboardingRouter.post('/:id/send-dept-notification', msAuth, async (req, res, ne
     if (!s || !contact) return res.status(404).json({ error: 'Not found' });
     if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected — please re-authenticate to send emails' });
 
-    const html = textToHtml(bodyText || deptNotificationEmailText({ fullName: s.fullName, designation: s.designation, startDate: s.startDate, deptLabel }));
+    const deptUrl = `${config.frontendUrl}/onboarding/${s.id}?dept=${contact.department}`;
+    const html =
+      textToHtml(bodyText || deptNotificationEmailText({ fullName: s.fullName, designation: s.designation, startDate: s.startDate, deptLabel })) +
+      deptLinkHtml({ url: deptUrl, deptLabel: deptLabel || contact.department });
     const attachments = await loadAttachments(req.session.msAccessToken, attachmentIds);
     await sendEmailViaMicrosoft(req.session.msAccessToken, {
       to: contact.email, toName: contact.name || undefined,

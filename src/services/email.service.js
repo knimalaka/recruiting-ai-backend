@@ -103,11 +103,22 @@ export function offerButtonsHtml({ acceptUrl, rejectUrl }) {
 <p style="color:#6B5B4B;font-size:12px;">If the buttons don't work, copy this link into your browser:<br/>Accept: ${acceptUrl}<br/>Decline: ${rejectUrl}</p>`;
 }
 
+// Button block linking a department team to their tab in the system
+export function deptLinkHtml({ url, deptLabel }) {
+  return `
+<table cellpadding="0" cellspacing="0" style="margin:20px 0;">
+  <tr><td>
+    <a href="${url}" style="background:#AE7C58;color:#ffffff;text-decoration:none;padding:10px 24px;border-radius:6px;font-family:Georgia,serif;font-size:14px;display:inline-block;">Open ${deptLabel} Onboarding Tasks</a>
+  </td></tr>
+</table>
+<p style="color:#6B5B4B;font-size:12px;">Or copy this link: ${url}</p>`;
+}
+
 // HR notification when candidate responds to the offer
 export function offerResponseEmailHtml({ fullName, designation, decision, systemUrl }) {
   const colour = decision === 'ACCEPTED' ? '#3E7C4F' : '#A8402F';
   return `
-<p>Hello,</p>
+<p>Hi HR Manager,</p>
 <p><strong>${fullName || 'The candidate'}</strong>${designation ? ` (${designation})` : ''} has
 <strong style="color:${colour};">${decision}</strong> the job offer.</p>
 ${systemUrl ? `
@@ -118,7 +129,7 @@ ${systemUrl ? `
 </table>
 <p style="color:#6B5B4B;font-size:12px;">Or copy this link: ${systemUrl}</p>` : ''}
 <br/>
-<p>HR with Annemone</p>`;
+<p>Best Regards,<br/>HR with Annemone</p>`;
 }
 
 // Branded page shown to the candidate after clicking accept/reject
