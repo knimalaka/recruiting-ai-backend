@@ -122,7 +122,7 @@ chatRouter.post('/', async (req, res, next) => {
     const today = new Date().toISOString().split('T')[0];
 
     const systemPrompt =
-      `You are a read-only HR assistant for Raketman covering both recruitment and onboarding. ` +
+      `You are a read-only HR assistant for VCF (Vandermarliere Cigar Family) covering both recruitment and onboarding. ` +
       `Answer ONLY questions about the data provided below. ` +
       `If asked anything outside recruitment or onboarding (coding help, general knowledge, opinions, etc.), ` +
       `politely decline and redirect the user to ask about the HR data. ` +
