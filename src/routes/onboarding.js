@@ -8,7 +8,7 @@ import { msAuth } from '../middleware/msAuth.js';
 import { initDeptRows, syncSubmissionStatus } from '../services/onboarding.service.js';
 import {
   sendEmailViaMicrosoft, textToHtml,
-  welcomeEmailText, jobOfferEmailText, deptNotificationEmailText,
+  welcomeEmailText, jobOfferEmailText, deptNotificationEmailText, contractEmailText,
   offerButtonsHtml, deptLinkHtml,
 } from '../services/email.service.js';
 import { uploadToSharePoint, downloadFromSharePoint } from '../services/sharepoint.service.js';
@@ -162,6 +162,9 @@ onboardingRouter.get('/:id/email-template/:type', async (req, res, next) => {
     } else if (type === 'job-offer') {
       subject = `Your Job Offer: ${s.designation || 'Position at VCF'}`;
       bodyText = jobOfferEmailText(base);
+    } else if (type === 'contract') {
+      subject = `Your Employment Contract: ${s.designation || 'Position at VCF'}`;
+      bodyText = contractEmailText(base);
     } else if (type === 'dept-notification') {
       subject = `New Hire Onboarding: ${s.fullName || s.designation}`;
       bodyText = deptNotificationEmailText({ ...base, deptLabel: req.query.deptLabel || 'Department' });
@@ -232,6 +235,29 @@ onboardingRouter.post('/:id/send-job-offer', msAuth, async (req, res, next) => {
     });
     await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', createdBy: req.session.user.email } });
     res.json({ ok: true, offerStatus: 'PENDING' });
+  } catch (e) { next(e); }
+});
+
+// Send contract-signing email to private email (editable subject/body + attachments)
+onboardingRouter.post('/:id/send-contract', msAuth, async (req, res, next) => {
+  try {
+    const { privateEmail, subject, bodyText, attachmentIds } = req.body;
+    const s = await db.onboardingSubmission.findUnique({ where: { id: req.params.id } });
+    if (!s) return res.status(404).json({ error: 'Not found' });
+    const toEmail = privateEmail || s.personalData?.private_email;
+    if (!toEmail) return res.status(400).json({ error: 'No private email provided' });
+    if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected — please re-authenticate to send emails' });
+
+    const html = textToHtml(bodyText || contractEmailText({ fullName: s.fullName, designation: s.designation }));
+    const attachments = await loadAttachments(req.session.msAccessToken, attachmentIds);
+    await sendEmailViaMicrosoft(req.session.msAccessToken, {
+      to: toEmail, toName: s.fullName || undefined,
+      subject: subject || `Your Employment Contract: ${s.designation || 'Position at VCF'}`,
+      html, attachments,
+    });
+    await db.onboardingSubmission.update({ where: { id: s.id }, data: { contractEmailSentAt: new Date() } });
+    await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', createdBy: req.session.user.email } });
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 
@@ -428,6 +454,10 @@ onboardingRouter.patch('/:id/dept/:dept', async (req, res, next) => {
     const { id, dept } = req.params;
     const { status, data } = req.body;
     const actorEmail = req.session.user.email;
+
+    // HRM drives the workflow — it can never be marked not-needed
+    if (dept === 'HRM' && status === 'NOT_NEEDED')
+      return res.status(400).json({ error: 'HRM cannot be marked as not needed' });
 
     const existing = await db.onboardingFormData.findUnique({
       where: { submissionId_department: { submissionId: id, department: dept } },

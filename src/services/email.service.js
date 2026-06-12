@@ -74,6 +74,20 @@ Warm regards,
 The VCF HR Team`;
 }
 
+export function contractEmailText({ fullName, designation }) {
+  const name = fullName || 'Candidate';
+  return `Dear ${name},
+
+Congratulations once again on accepting your offer${designation ? ` for the position of ${designation}` : ''}!
+
+Please find your employment contract attached to this email. Kindly review it carefully, sign it, and return a signed copy to us at your earliest convenience.
+
+If you have any questions about the terms, do not hesitate to reach out.
+
+Warm regards,
+The VCF HR Team`;
+}
+
 export function deptNotificationEmailText({ fullName, designation, startDate, deptLabel }) {
   const name = fullName || 'a new hire';
   const start = startDate ? new Date(startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
