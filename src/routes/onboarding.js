@@ -128,6 +128,8 @@ onboardingRouter.patch('/:id/personal', async (req, res, next) => {
     const data = { personalData };
     // Sync name_surname → fullName so the dashboard stays up to date
     if (personalData?.name_surname) data.fullName = personalData.name_surname;
+    // Sync work_email → submission.email (used by welcome email + Info IT/Marketing forms)
+    if (personalData?.work_email) data.email = personalData.work_email;
     const submission = await db.onboardingSubmission.update({
       where: { id: req.params.id },
       data,
@@ -242,14 +244,21 @@ onboardingRouter.post('/:id/send-dept-notification', msAuth, async (req, res, ne
     if (!s || !contact) return res.status(404).json({ error: 'Not found' });
     if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected — please re-authenticate to send emails' });
 
+    // The compose modal sends one shared body with a {department} placeholder;
+    // swap it for this contact's actual department name.
+    const resolvedBody = (bodyText || deptNotificationEmailText({ fullName: s.fullName, designation: s.designation, startDate: s.startDate, deptLabel }))
+      .replaceAll('{department}', deptLabel || contact.department);
+    const resolvedSubject = (subject || `New Hire Onboarding: ${s.fullName || s.designation}`)
+      .replaceAll('{department}', deptLabel || contact.department);
+
     const deptUrl = `${config.frontendUrl}/onboarding/${s.id}?dept=${contact.department}`;
     const html =
-      textToHtml(bodyText || deptNotificationEmailText({ fullName: s.fullName, designation: s.designation, startDate: s.startDate, deptLabel })) +
+      textToHtml(resolvedBody) +
       deptLinkHtml({ url: deptUrl, deptLabel: deptLabel || contact.department });
     const attachments = await loadAttachments(req.session.msAccessToken, attachmentIds);
     await sendEmailViaMicrosoft(req.session.msAccessToken, {
       to: contact.email, toName: contact.name || undefined,
-      subject: subject || `New Hire Onboarding: ${s.fullName || s.designation}`,
+      subject: resolvedSubject,
       html, attachments,
     });
     await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', department: contact.department, createdBy: req.session.user.email } });
