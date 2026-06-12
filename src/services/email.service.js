@@ -104,15 +104,21 @@ export function offerButtonsHtml({ acceptUrl, rejectUrl }) {
 }
 
 // HR notification when candidate responds to the offer
-export function offerResponseEmailHtml({ fullName, designation, decision }) {
+export function offerResponseEmailHtml({ fullName, designation, decision, systemUrl }) {
   const colour = decision === 'ACCEPTED' ? '#3E7C4F' : '#A8402F';
   return `
 <p>Hello,</p>
 <p><strong>${fullName || 'The candidate'}</strong>${designation ? ` (${designation})` : ''} has
 <strong style="color:${colour};">${decision}</strong> the job offer.</p>
-<p>You can review the details in the HR with Annemone onboarding dashboard.</p>
+${systemUrl ? `
+<table cellpadding="0" cellspacing="0" style="margin:20px 0;">
+  <tr><td>
+    <a href="${systemUrl}" style="background:#AE7C58;color:#ffffff;text-decoration:none;padding:10px 24px;border-radius:6px;font-family:Georgia,serif;font-size:14px;display:inline-block;">Open Candidate in HR with Annemone</a>
+  </td></tr>
+</table>
+<p style="color:#6B5B4B;font-size:12px;">Or copy this link: ${systemUrl}</p>` : ''}
 <br/>
-<p>— HR with Annemone</p>`;
+<p>HR with Annemone</p>`;
 }
 
 // Branded page shown to the candidate after clicking accept/reject
@@ -120,7 +126,7 @@ export function offerResponsePageHtml({ fullName, decision }) {
   const accepted = decision === 'ACCEPTED';
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offer ${accepted ? 'Accepted' : 'Declined'} — VCF</title></head>
+<title>Offer ${accepted ? 'Accepted' : 'Declined'} - VCF</title></head>
 <body style="margin:0;background:#F7F3EC;font-family:Georgia,'Times New Roman',serif;">
 <div style="max-width:480px;margin:80px auto;background:#fff;border:1px solid #E5DCCC;border-radius:12px;padding:48px;text-align:center;">
   <div style="color:#503629;font-size:20px;font-weight:bold;letter-spacing:1px;">VANDERMARLIERE CIGAR FAMILY</div>
@@ -139,7 +145,7 @@ export function offerResponsePageHtml({ fullName, decision }) {
 // Already-responded page
 export function offerAlreadyRespondedPageHtml() {
   return `<!doctype html>
-<html><head><meta charset="utf-8"><title>Offer — VCF</title></head>
+<html><head><meta charset="utf-8"><title>Offer - VCF</title></head>
 <body style="margin:0;background:#F7F3EC;font-family:Georgia,serif;">
 <div style="max-width:480px;margin:80px auto;background:#fff;border:1px solid #E5DCCC;border-radius:12px;padding:48px;text-align:center;">
   <div style="color:#503629;font-size:20px;font-weight:bold;">VANDERMARLIERE CIGAR FAMILY</div>

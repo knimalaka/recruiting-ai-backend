@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import crypto from 'crypto';
+import fetch from 'node-fetch';
 import { db } from '../db/client.js';
 import { config } from '../config.js';
 import { userGuard } from '../middleware/userGuard.js';
@@ -157,10 +158,10 @@ onboardingRouter.get('/:id/email-template/:type', async (req, res, next) => {
       subject = `Welcome to VCF${s.fullName ? `, ${s.fullName}` : ''}!`;
       bodyText = welcomeEmailText(base);
     } else if (type === 'job-offer') {
-      subject = `Your Job Offer — ${s.designation || 'Position at VCF'}`;
+      subject = `Your Job Offer: ${s.designation || 'Position at VCF'}`;
       bodyText = jobOfferEmailText(base);
     } else if (type === 'dept-notification') {
-      subject = `New Hire Onboarding — ${s.fullName || s.designation}`;
+      subject = `New Hire Onboarding: ${s.fullName || s.designation}`;
       bodyText = deptNotificationEmailText({ ...base, deptLabel: req.query.deptLabel || 'Department' });
     } else {
       return res.status(400).json({ error: 'Unknown template type' });
@@ -186,6 +187,7 @@ onboardingRouter.post('/:id/send-welcome', msAuth, async (req, res, next) => {
       subject: subject || `Welcome to VCF${s.fullName ? `, ${s.fullName}` : ''}!`,
       html, attachments,
     });
+    await db.onboardingSubmission.update({ where: { id: s.id }, data: { welcomeEmailSentAt: new Date() } });
     await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', createdBy: req.session.user.email } });
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -223,7 +225,7 @@ onboardingRouter.post('/:id/send-job-offer', msAuth, async (req, res, next) => {
 
     await sendEmailViaMicrosoft(req.session.msAccessToken, {
       to: toEmail, toName: s.fullName || undefined,
-      subject: subject || `Your Job Offer — ${s.designation || 'Position at VCF'}`,
+      subject: subject || `Your Job Offer: ${s.designation || 'Position at VCF'}`,
       html, attachments,
     });
     await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', createdBy: req.session.user.email } });
@@ -244,7 +246,7 @@ onboardingRouter.post('/:id/send-dept-notification', msAuth, async (req, res, ne
     const attachments = await loadAttachments(req.session.msAccessToken, attachmentIds);
     await sendEmailViaMicrosoft(req.session.msAccessToken, {
       to: contact.email, toName: contact.name || undefined,
-      subject: subject || `New Hire Onboarding — ${s.fullName || s.designation}`,
+      subject: subject || `New Hire Onboarding: ${s.fullName || s.designation}`,
       html, attachments,
     });
     await db.onboardingAudit.create({ data: { submissionId: s.id, action: 'EMAIL_SENT', department: contact.department, createdBy: req.session.user.email } });
@@ -254,13 +256,37 @@ onboardingRouter.post('/:id/send-dept-notification', msAuth, async (req, res, ne
 
 // ── Documents ──────────────────────────────────────────────────────────────
 
-// List documents for a submission
+// List documents for a submission.
+// Best-effort sync: rows whose file was deleted from SharePoint are pruned.
 onboardingRouter.get('/:id/documents', async (req, res, next) => {
   try {
-    const docs = await db.onboardingDocument.findMany({
+    let docs = await db.onboardingDocument.findMany({
       where: { submissionId: req.params.id },
       orderBy: { createdAt: 'desc' },
     });
+
+    const token = req.session.msAccessToken;
+    if (token && docs.length) {
+      const stillThere = [];
+      for (const doc of docs) {
+        if (!doc.driveId || !doc.driveItemId) { stillThere.push(doc); continue; }
+        try {
+          const r = await fetch(
+            `https://graph.microsoft.com/v1.0/drives/${doc.driveId}/items/${doc.driveItemId}?$select=id`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          if (r.status === 404 || r.status === 410) {
+            await db.onboardingDocument.delete({ where: { id: doc.id } });
+          } else {
+            stillThere.push(doc);
+          }
+        } catch {
+          stillThere.push(doc); // network hiccup — keep the row
+        }
+      }
+      docs = stillThere;
+    }
+
     res.json(docs);
   } catch (e) { next(e); }
 });
@@ -326,8 +352,8 @@ onboardingRouter.post('/:id/generate-document', msAuth, async (req, res, next) =
     if (!req.session.msAccessToken) return res.status(401).json({ error: 'Microsoft account not connected' });
 
     const title = docType === 'JOB_OFFER'
-      ? `Job Offer — ${s.designation || 'Position'}`
-      : `Employment Contract — ${s.designation || 'Position'}`;
+      ? `Job Offer: ${s.designation || 'Position'}`
+      : `Employment Contract: ${s.designation || 'Position'}`;
 
     const buffer = await generateLetterPdf({
       title,

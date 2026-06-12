@@ -112,7 +112,7 @@ export async function generateLetterPdf({ title, recipient = {}, bodyText = '', 
   // ── Signatures ──
   ensureSpace(80);
   const sigW = (contentW - 40) / 2;
-  for (const [i, label] of [[0, signerName ? `${signerName} — VCF` : 'For VCF'], [1, recipient.name || 'Employee']]) {
+  for (const [i, label] of [[0, signerName ? `${signerName}, VCF` : 'For VCF'], [1, recipient.name || 'Employee']]) {
     const x = MARGIN + i * (sigW + 40);
     page.drawLine({ start: { x, y }, end: { x: x + sigW, y }, thickness: 0.75, color: MUTED });
     page.drawText(String(label), { x, y: y - 14, size: 9.5, font: serif, color: MUTED });

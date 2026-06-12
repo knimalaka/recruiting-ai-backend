@@ -58,8 +58,13 @@ publicRouter.get('/offer/:token/:decision', async (req, res) => {
       const accessToken = await refreshAccessToken(s.offerSenderRefreshToken);
       await sendEmailViaMicrosoft(accessToken, {
         to: s.offerSenderEmail,
-        subject: `Offer ${newStatus === 'ACCEPTED' ? 'Accepted ✅' : 'Declined ❌'} — ${s.fullName || s.designation}`,
-        html: offerResponseEmailHtml({ fullName: s.fullName, designation: s.designation, decision: newStatus }),
+        subject: `Offer ${newStatus === 'ACCEPTED' ? 'Accepted' : 'Declined'}: ${s.fullName || s.designation}`,
+        html: offerResponseEmailHtml({
+          fullName: s.fullName,
+          designation: s.designation,
+          decision: newStatus,
+          systemUrl: `${config.frontendUrl}/onboarding/${s.id}?dept=HRM`,
+        }),
       });
     } catch (err) {
       console.error('[offer-response] HR notification failed:', err.message);

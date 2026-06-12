@@ -97,6 +97,7 @@ model OnboardingSubmission {
   offerStatus      OfferStatus?
   offerToken       String?    @unique
   offerRespondedAt DateTime?
+  welcomeEmailSentAt DateTime?
   offerSenderEmail String?
   offerSenderRefreshToken String? @db.Text
   createdAt        DateTime   @default(now())
