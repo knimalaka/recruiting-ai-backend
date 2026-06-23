@@ -139,7 +139,7 @@ Return this exact JSON:
     },
     body: JSON.stringify({
       model: 'claude-sonnet-4-6',
-      max_tokens: 4000,
+      max_tokens: 8192,
       messages: [{ role: 'user', content: prompt }],
     }),
   });
