@@ -19,6 +19,7 @@ import { publicRouter } from './routes/public.js';
 import { userGuard } from './middleware/userGuard.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 const PgSession = connectPg(session);
 const pgPool = new pg.Pool({ connectionString: config.databaseUrl });
@@ -46,7 +47,8 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: false,
+    secure: true,
+    sameSite: 'none',
     maxAge: 7 * 86_400_000,
   },
 }));
