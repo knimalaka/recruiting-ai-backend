@@ -1,6 +1,36 @@
 import fetch from 'node-fetch';
 import { config } from '../config.js';
 
+// Lightweight name extraction — reads only the first ~800 chars of the CV header.
+// Uses Haiku (cheapest model) with max_tokens=50 since the task is trivial.
+export async function extractCandidateName(cvText) {
+  if (!config.anthropicApiKey) return null;
+
+  const excerpt = cvText.slice(0, 800);
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.anthropicApiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 50,
+      messages: [{
+        role: 'user',
+        content: `Extract the full name of the person from the top of this CV. Reply with ONLY the name, nothing else — no punctuation, no labels. If you cannot determine the name, reply with "Unknown".\n\nCV:\n${excerpt}`,
+      }],
+    }),
+  });
+
+  if (!res.ok) return null;
+  const data = await res.json();
+  const name = data.content?.[0]?.text?.trim() ?? '';
+  if (!name || name === 'Unknown' || name.length < 3 || name.length > 80) return null;
+  return name;
+}
+
 export async function extractPersonalData(cvText) {
   if (!config.anthropicApiKey) {
     // Mock: return only the name parsed naively
