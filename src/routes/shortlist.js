@@ -24,12 +24,21 @@ shortlistRouter.post('/', async (req, res, next) => {
     }
 
     const intakeText = Object.entries(job.intake).map(([k, v]) => `${k}: ${v}`).join('\n');
-    const { results } = await runShortlist({
-      intakeText,
-      jd: job.description,
-      candidates: newCandidates,
-      anchorCandidates,
-    });
+
+    // Split into batches of 5 and score in parallel — avoids 504 timeouts from
+    // single giant Claude calls with many full-length CVs.
+    const BATCH_SIZE = 5;
+    const batches = [];
+    for (let i = 0; i < newCandidates.length; i += BATCH_SIZE) {
+      batches.push(newCandidates.slice(i, i + BATCH_SIZE));
+    }
+
+    const batchResults = await Promise.all(
+      batches.map(batch =>
+        runShortlist({ intakeText, jd: job.description, candidates: batch, anchorCandidates })
+      )
+    );
+    const results = batchResults.flatMap(r => r.results);
 
     // Only update the newly scored candidates — leave anchors untouched
     await Promise.all(results.map(r =>
