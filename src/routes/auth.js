@@ -99,7 +99,7 @@ authRouter.get('/microsoft/callback', async (req, res) => {
   req.session.msTokenExpiry  = Date.now() + t.expires_in * 1000;
   req.session.user = { id: user.id, email: user.email, name: me.displayName || user.name, photoUrl };
 
-  res.redirect(`${config.frontendUrl}/`);
+  req.session.save(() => res.redirect(`${config.frontendUrl}/`));
 });
 
 // Current session user
