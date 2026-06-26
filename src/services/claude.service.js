@@ -121,6 +121,10 @@ ${anchorsSection}CANDIDATE:
 id:${candidate.id} name:${candidate.fullName}
 ${excerpt}
 
+Keep the response compact to fit the limit: at most 5 criteria, at most 4
+strengths, at most 4 gaps, each evidence/string under 25 words, rationale
+2-3 sentences, and exactly 3 short suggested questions.
+
 Return this exact JSON:
 {
   "id": "candidate id from above",
@@ -144,13 +148,25 @@ Return this exact JSON:
     },
     body: JSON.stringify({
       model: 'claude-sonnet-4-6',
-      max_tokens: 1024,
+      max_tokens: 2048,
       messages: [{ role: 'user', content: prompt }],
     }),
   });
 
   if (!res.ok) throw new Error(`Claude API: ${await res.text()}`);
   const data = await res.json();
+
+  // If Claude ran out of tokens, the JSON is truncated — fail with a clear
+  // message instead of a cryptic "Unterminated string" parse error.
+  if (data.stop_reason === 'max_tokens') {
+    throw new Error(`Scoring response truncated for ${candidate.fullName} (max_tokens hit)`);
+  }
+
   const raw = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
-  return JSON.parse(raw.replace(/```json|```/g, '').trim());
+  const cleaned = raw.replace(/```json|```/g, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (err) {
+    throw new Error(`Could not parse scoring JSON for ${candidate.fullName}: ${err.message}`);
+  }
 }
