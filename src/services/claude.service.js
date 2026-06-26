@@ -127,8 +127,11 @@ Your scores for the new candidates below MUST be consistent with this scale. A n
 `
     : '';
 
+  // Truncate each CV — the scoring-relevant content (summary, skills, recent roles)
+  // is always in the first 3500 chars. Sending full CVs causes 504 timeouts.
+  const CV_CHAR_LIMIT = 3500;
   const cvsText = candidates
-    .map((c, i) => `--- CANDIDATE ${i + 1} id:${c.id} name:${c.fullName} ---\n${c.cvText}`)
+    .map((c, i) => `--- CANDIDATE ${i + 1} id:${c.id} name:${c.fullName} ---\n${c.cvText.slice(0, CV_CHAR_LIMIT)}`)
     .join('\n\n');
 
   const prompt = `You are a recruiting analyst for a tech company. Return ONLY valid JSON — no markdown fences, no prose.
@@ -169,7 +172,7 @@ Return this exact JSON:
     },
     body: JSON.stringify({
       model: 'claude-sonnet-4-6',
-      max_tokens: 8192,
+      max_tokens: 4096,
       messages: [{ role: 'user', content: prompt }],
     }),
   });
