@@ -1,9 +1,15 @@
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { db } from '../db/client.js';
-import { extractPersonalData } from '../services/claude.service.js';
+import { extractPersonalData, extractCandidateName } from '../services/claude.service.js';
 
 export const candidatesRouter = Router();
+
+// Returns true only when a string looks like a real human name (≥2 alpha-only words)
+function looksLikeName(s) {
+  const words = (s || '').trim().split(/\s+/).filter(w => /^[a-zA-Z'\-]{2,}$/.test(w));
+  return words.length >= 2;
+}
 
 candidatesRouter.post('/', async (req, res, next) => {
   try {
@@ -12,10 +18,20 @@ candidatesRouter.post('/', async (req, res, next) => {
     const sanitizedCvText = cvText.replace(/\x00/g, '');
     const cvHash = createHash('sha256').update(sanitizedCvText).digest('hex');
 
+    // If the name the frontend sent looks like a numeric filename or other garbage,
+    // ask Claude to read the CV header and extract the real name.
+    let resolvedName = fullName;
+    if (!looksLikeName(fullName)) {
+      try {
+        const aiName = await extractCandidateName(sanitizedCvText);
+        if (aiName) resolvedName = aiName;
+      } catch { /* keep original if Claude call fails */ }
+    }
+
     const c = await db.candidate.upsert({
       where: { jobId_cvHash: { jobId, cvHash } },
       update: {},
-      create: { jobId, fullName, cvFileName: cvFileName || 'cv.pdf', cvText: sanitizedCvText, cvHash, linkedinProfile },
+      create: { jobId, fullName: resolvedName, cvFileName: cvFileName || 'cv.pdf', cvText: sanitizedCvText, cvHash, linkedinProfile },
     });
 
     const crossRoleMatches = await db.candidate.findMany({
