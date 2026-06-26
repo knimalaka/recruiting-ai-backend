@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db/client.js';
-import { runShortlist } from '../services/claude.service.js';
+import { scoreOneCandidate } from '../services/claude.service.js';
 
 export const shortlistRouter = Router();
 
@@ -23,40 +23,51 @@ shortlistRouter.post('/', async (req, res, next) => {
       return res.json(existing);
     }
 
+    // Return the IDs the client should score, one at a time, via /shortlist/candidate.
+    // Scoring is NOT done here — looping over many CVs in one request would time out.
+    res.json({
+      toScore: newCandidates.map(c => c.id),
+      alreadyScored: anchorCandidates.length,
+    });
+  } catch (e) { next(e); }
+});
+
+// Score ONE candidate. The client calls this sequentially for each pending
+// candidate, so every request is small (~3-5s) and never hits the serverless
+// function timeout — no matter how many CVs were uploaded.
+shortlistRouter.post('/candidate', async (req, res, next) => {
+  try {
+    const { jobId, candidateId } = req.body;
+    if (!jobId || !candidateId) return res.status(400).json({ error: 'jobId and candidateId required' });
+
+    const job = await db.job.findUnique({ where: { id: jobId }, include: { candidates: true } });
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+
+    const candidate = job.candidates.find(c => c.id === candidateId);
+    if (!candidate) return res.status(404).json({ error: 'Candidate not found' });
+
+    // Already scored — return as-is (lets the client safely retry/skip)
+    if (candidate.overallScore !== null) return res.json(candidate);
+
+    const anchorCandidates = job.candidates.filter(c => c.overallScore !== null);
     const intakeText = Object.entries(job.intake).map(([k, v]) => `${k}: ${v}`).join('\n');
 
-    // Split into batches of 5 and score in parallel — avoids 504 timeouts from
-    // single giant Claude calls with many full-length CVs.
-    const BATCH_SIZE = 5;
-    const batches = [];
-    for (let i = 0; i < newCandidates.length; i += BATCH_SIZE) {
-      batches.push(newCandidates.slice(i, i + BATCH_SIZE));
-    }
+    const r = await scoreOneCandidate({
+      intakeText, jd: job.description, candidate, anchorCandidates,
+    });
 
-    const batchResults = await Promise.all(
-      batches.map(batch =>
-        runShortlist({ intakeText, jd: job.description, candidates: batch, anchorCandidates })
-      )
-    );
-    const results = batchResults.flatMap(r => r.results);
-
-    // Only update the newly scored candidates — leave anchors untouched
-    await Promise.all(results.map(r =>
-      db.candidate.update({
-        where: { id: r.id },
-        data: {
-          overallScore:   r.overall_score,
-          verdict:        r.verdict,
-          criteriaScores: r.criteria,
-          strengths:      r.strengths,
-          gaps:           r.gaps,
-          rationale:      r.rationale,
-          suggestedQs:    r.suggested_questions,
-        },
-      })
-    ));
-
-    const updated = await db.candidate.findMany({ where: { jobId }, orderBy: { overallScore: 'desc' } });
+    const updated = await db.candidate.update({
+      where: { id: candidateId },
+      data: {
+        overallScore:   r.overall_score,
+        verdict:        r.verdict,
+        criteriaScores: r.criteria,
+        strengths:      r.strengths,
+        gaps:           r.gaps,
+        rationale:      r.rationale,
+        suggestedQs:    r.suggested_questions,
+      },
+    });
     res.json(updated);
   } catch (e) { next(e); }
 });

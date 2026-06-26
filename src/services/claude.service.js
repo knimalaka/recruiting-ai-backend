@@ -85,56 +85,31 @@ Return this exact JSON (use empty string "" for any field not found):
   return JSON.parse(raw.replace(/```json|```/g, '').trim());
 }
 
-export async function runShortlist({ intakeText, jd, candidates, anchorCandidates = [] }) {
-  // Mock mode: return plausible data without hitting Claude API
+// Score a SINGLE candidate — keeps each Claude call small so all candidates
+// can be scored in parallel without hitting serverless function timeouts.
+export async function scoreOneCandidate({ intakeText, jd, candidate, anchorCandidates = [] }) {
   if (!config.anthropicApiKey) {
+    const anchorScores = anchorCandidates.map(a => a.overallScore).filter(Boolean).sort((a, b) => b - a);
+    const baseScore = anchorScores.length ? Math.max(30, anchorScores[anchorScores.length - 1] - 10) : 65;
     return {
-      results: candidates.map((c, i) => {
-        // If anchors exist, pick a score that slots between them without contradiction
-        const anchorScores = anchorCandidates.map(a => a.overallScore).filter(Boolean).sort((a, b) => b - a);
-        const baseScore = anchorScores.length
-          ? Math.max(30, anchorScores[anchorScores.length - 1] - 5 - i * 8)
-          : Math.max(40, 90 - i * 12);
-        return {
-          id: c.id,
-          name: c.fullName,
-          overall_score: baseScore,
-          must_haves_passed: i < 2,
-          verdict: baseScore >= 75 ? 'Strong fit' : baseScore >= 55 ? 'Possible fit' : 'Reject',
-          criteria: [
-            { name: 'Technical Skills', score: Math.max(3, 9 - i * 2), evidence: 'Based on CV content' },
-            { name: 'Experience',       score: Math.max(3, 8 - i * 2), evidence: 'Based on CV content' },
-          ],
-          strengths: ['Good technical background'],
-          gaps: i > 0 ? ['Limited relevant experience'] : [],
-          rationale: `Candidate ${c.fullName} was evaluated against the job requirements.`,
-          suggested_questions: [
-            'Walk me through your most impactful project.',
-            'How do you handle on-call incidents?',
-            'Describe a time you improved system reliability.',
-          ],
-        };
-      }),
+      id: candidate.id, name: candidate.fullName,
+      overall_score: baseScore, must_haves_passed: baseScore >= 60,
+      verdict: baseScore >= 75 ? 'Strong fit' : baseScore >= 55 ? 'Possible fit' : 'Reject',
+      criteria: [{ name: 'Technical Skills', score: 7, evidence: 'Based on CV content' }],
+      strengths: ['Good technical background'], gaps: [],
+      rationale: `${candidate.fullName} was evaluated against the job requirements.`,
+      suggested_questions: ['Walk me through your most impactful project.'],
     };
   }
 
   const anchorsSection = anchorCandidates.length
-    ? `REFERENCE CANDIDATES (already scored — use these as your calibration scale, do not re-score them):
-${anchorCandidates.map(a => `- ${a.fullName}: ${a.overallScore}/100 (${a.verdict}) — ${a.rationale ?? ''}`).join('\n')}
-
-Your scores for the new candidates below MUST be consistent with this scale. A new candidate scoring higher than ${Math.max(...anchorCandidates.map(a => a.overallScore))} must be demonstrably stronger than the top reference candidate.
-
-`
+    ? `ANCHOR CANDIDATES (already scored — use for calibration only, do not re-score):\n` +
+      anchorCandidates.map(a => `- ${a.fullName}: ${a.overallScore}/100 (${a.verdict}) — ${a.rationale ?? ''}`).join('\n') + '\n\n'
     : '';
 
-  // Truncate each CV — the scoring-relevant content (summary, skills, recent roles)
-  // is always in the first 3500 chars. Sending full CVs causes 504 timeouts.
-  const CV_CHAR_LIMIT = 3500;
-  const cvsText = candidates
-    .map((c, i) => `--- CANDIDATE ${i + 1} id:${c.id} name:${c.fullName} ---\n${c.cvText.slice(0, CV_CHAR_LIMIT)}`)
-    .join('\n\n');
+  const excerpt = candidate.cvText.slice(0, 2500);
 
-  const prompt = `You are a recruiting analyst for a tech company. Return ONLY valid JSON — no markdown fences, no prose.
+  const prompt = `You are a recruiting analyst. Score this ONE candidate against the job. Return ONLY valid JSON — no markdown, no prose.
 
 HIRING BRIEF:
 ${intakeText}
@@ -142,25 +117,22 @@ ${intakeText}
 JOB DESCRIPTION:
 ${jd}
 
-${anchorsSection}NEW CANDIDATES TO SCORE:
-${cvsText}
+${anchorsSection}CANDIDATE:
+id:${candidate.id} name:${candidate.fullName}
+${excerpt}
 
 Return this exact JSON:
 {
-  "results": [
-    {
-      "id": "candidate id from the marker",
-      "name": "string",
-      "overall_score": 0-100,
-      "must_haves_passed": true|false,
-      "verdict": "Strong fit"|"Possible fit"|"Weak fit"|"Reject",
-      "criteria": [{"name": "string", "score": 0-10, "evidence": "quoted/paraphrased from CV"}],
-      "strengths": ["string"],
-      "gaps": ["string"],
-      "rationale": "2-3 sentences",
-      "suggested_questions": ["string", "string", "string"]
-    }
-  ]
+  "id": "candidate id from above",
+  "name": "string",
+  "overall_score": 0-100,
+  "must_haves_passed": true|false,
+  "verdict": "Strong fit"|"Possible fit"|"Weak fit"|"Reject",
+  "criteria": [{"name": "string", "score": 0-10, "evidence": "quoted/paraphrased from CV"}],
+  "strengths": ["string"],
+  "gaps": ["string"],
+  "rationale": "2-3 sentences",
+  "suggested_questions": ["string", "string", "string"]
 }`;
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -172,7 +144,7 @@ Return this exact JSON:
     },
     body: JSON.stringify({
       model: 'claude-sonnet-4-6',
-      max_tokens: 4096,
+      max_tokens: 1024,
       messages: [{ role: 'user', content: prompt }],
     }),
   });
